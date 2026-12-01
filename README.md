@@ -1,6 +1,6 @@
-# IP Lookup
+# IP Lookup + BulletMail
 
-A standalone, ad-free "what's my IP" site. One static page — no build step, no server code, no trackers.
+A standalone, ad-free tool site with two pages — no build step, no server code, no trackers. The home page is a "what's my IP" lookup; `/bulletmail` is the BulletMail email generator & checker (see `BULLETMAIL-REPORT.md`).
 
 **What it shows**
 

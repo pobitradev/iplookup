@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BulletMail — Email Generator &amp; Checker</title>
+<meta name="description" content="Generate every email permutation of a person's name, and run honest web checks — format, MX records, disposable domains, Gravatar. No ads, no trackers, nothing stored.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='3' y='7' width='26' height='18' rx='3' fill='none' stroke='%234C9AFF' stroke-width='3'/%3E%3Cpath d='M4 9l12 10L28 9' fill='none' stroke='%234C9AFF' stroke-width='3'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<script src="bulletmail.js" defer></script>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="topbar">
+    <div class="brand">
+      <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true"><rect x="3" y="7" width="26" height="18" rx="3" fill="none" stroke="currentColor" stroke-width="3"/><path d="M4 9l12 10L28 9" fill="none" stroke="currentColor" stroke-width="3"/></svg>
+      <span class="brand-name">BulletMail</span>
+    </div>
+    <div class="top-actions">
+      <button id="btn-theme" class="btn" type="button" aria-label="Toggle day and night mode">☀ Day</button>
+    </div>
+  </header>
+
+  <nav class="toolnav" aria-label="Tools">
+    <a class="tooltab" href="index.html">IP Lookup</a>
+    <a class="tooltab active" href="bulletmail.html" aria-current="page">BulletMail</a>
+  </nav>
+
+  <p class="status">The BulletMail generator and checker, running entirely in your browser.</p>
+
+  <div class="stack">
+
+    <!-- Email Generator -->
+    <section class="card" aria-label="Email generator">
+      <h2>Email Generator</h2>
+      <p class="card-note">Type one name — every permutation of it is generated, in the same order and with the same rules as the BulletMail app: name-part variants, separators, then number suffixes, capped at 5,000 per generation.</p>
+
+      <label class="field-label" for="gen-name">Full name</label>
+      <input id="gen-name" class="input" type="text" placeholder="e.g. David J. Tubbs" autocomplete="off" spellcheck="false">
+
+      <span class="field-label" id="providers-label">Mailbox providers</span>
+      <div class="dom-chips" role="group" aria-labelledby="providers-label">
+        <button id="dom-gmail" class="dom-chip" type="button" aria-pressed="true">Gmail</button>
+        <button id="dom-yahoo" class="dom-chip" type="button" aria-pressed="false">Yahoo</button>
+        <button id="dom-outlook" class="dom-chip" type="button" aria-pressed="false">Outlook</button>
+        <button id="dom-hotmail" class="dom-chip" type="button" aria-pressed="false">Hotmail</button>
+      </div>
+
+      <label class="field-label" for="gen-custom">Custom domain (optional)</label>
+      <input id="gen-custom" class="input" type="text" placeholder="e.g. company.com" autocomplete="off" spellcheck="false">
+
+      <p id="gen-count" class="count-line" role="status"></p>
+      <button id="gen-btn" class="btn btn-primary" type="button">Generate</button>
+
+      <div id="gen-results" hidden>
+        <div class="results-bar">
+          <span id="gen-summary" class="results-summary"></span>
+          <span class="results-actions">
+            <button id="gen-copy" class="btn" type="button">Copy all</button>
+            <button id="gen-download" class="btn" type="button">Download .txt</button>
+          </span>
+        </div>
+        <div id="gen-list" class="result-list"></div>
+        <p id="gen-more" class="count-line"></p>
+      </div>
+    </section>
+
+    <!-- Email Checker -->
+    <section class="card" aria-label="Email checker">
+      <h2>Email Checker</h2>
+      <p class="honest">A web page can't run the final mailbox (SMTP) check — browsers can't open that connection, so no page can honestly say an address is Valid or Invalid. For the full SMTP verdict, use the BulletMail desktop or Android app. What this page checks is real: address format, the domain's MX records, disposable domains, and Gravatar.</p>
+
+      <label class="field-label" for="chk-input">Email addresses — one per line</label>
+      <textarea id="chk-input" class="input" rows="6" placeholder="name@example.com&#10;another@company.org" autocomplete="off" spellcheck="false"></textarea>
+
+      <div class="check-bar">
+        <button id="chk-btn" class="btn btn-primary" type="button">Check emails</button>
+        <span id="chk-progress" class="count-line" role="status"></span>
+      </div>
+
+      <ul id="chk-list" class="chk-list"></ul>
+      <p id="chk-summary" class="count-line" role="status"></p>
+    </section>
+
+  </div>
+
+  <footer class="footer">
+    <span>No ads. No trackers. Everything is checked in your browser and nothing is stored.</span>
+  </footer>
+
+</div>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+</body>
+</html>
