@@ -49,7 +49,13 @@ Per email (single or bulk paste, one per line, deduped, capped at 200 per run wi
 
 ## Live verification
 
-_(filled in after deploy — see the final message)_
+Pushed to `pobitradev/iplookup` main (commit `b18c075`); Vercel auto-deployed. Verified with curl on 2026-12-01:
+
+- `https://iplookup-five.vercel.app/bulletmail` → HTTP 200, **5,190 bytes — byte-identical to the local `bulletmail.html`**; contains the BulletMail brand, both tool cards, the tool nav, and the SMTP honesty line. (`/bulletmail.html` 308-redirects to `/bulletmail` under cleanUrls, as designed — the nav links use the `.html` form and land correctly.)
+- `https://iplookup-five.vercel.app/bulletmail.js` → **20,708 bytes, byte-identical**, contains the generator port (`BYNAME_MAX = 5000`).
+- `https://iplookup-five.vercel.app/` → HTTP 200, **8,324 bytes, byte-identical** to the updated local `index.html` — IP Lookup page unchanged apart from the added nav (title and all sections intact, BulletMail tab present).
+- Live CSP header confirmed: `connect-src` includes `cloudflare-dns.com` + `dns.google`, `img-src` includes `*.gravatar.com`, scripts/styles still `'self'` + Google Fonts.
+- Local pre-push checks: `node --check bulletmail.js` OK, `vercel.json` parses, `grep innerHTML bulletmail.js` → 0, generator fidelity suite passed (see above).
 
 ## Caveats
 
