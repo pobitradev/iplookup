@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>IP Lookup — What's my IP?</title>
+<meta name="description" content="See your public IP address, location, ISP, timezone match, WebRTC leak status and an anonymity score. No ads, no trackers, nothing stored.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='13' fill='none' stroke='%234C9AFF' stroke-width='3'/%3E%3Ccircle cx='16' cy='16' r='4' fill='%234C9AFF'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<script src="app.js" defer></script>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="topbar">
+    <div class="brand">
+      <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="13" fill="none" stroke="currentColor" stroke-width="3"/><circle cx="16" cy="16" r="4" fill="currentColor"/></svg>
+      <span class="brand-name">IP&nbsp;Lookup</span>
+    </div>
+    <div class="top-actions">
+      <button id="btn-refresh" class="btn" type="button">↻ Refresh</button>
+      <button id="btn-copy-all" class="btn" type="button">Copy all details</button>
+      <button id="btn-theme" class="btn" type="button" aria-label="Toggle day and night mode">☀ Day</button>
+    </div>
+  </header>
+
+  <p id="status" class="status" role="status">Looking up your connection…</p>
+
+  <!-- Anonymity score — whoer-style, top of page -->
+  <section class="card score-hero" aria-label="Anonymity score">
+    <div class="score-hero-main">
+      <div class="score-hero-text">
+        <div class="score-label">Your anonymity</div>
+        <p class="score-note">A rough guide from the checks below — not a guarantee of privacy.</p>
+      </div>
+      <div class="score-hero-num"><span id="score-num">–</span><span class="score-pct">%</span></div>
+    </div>
+    <div class="score-bar"><div id="score-fill" class="score-fill"></div></div>
+    <ul id="score-list" class="score-list"></ul>
+  </section>
+
+  <!-- Hero: location banner + big IP -->
+  <section class="card hero" aria-label="Your public IP address">
+    <div class="hero-loc">
+      <img id="flag" class="flag" alt="" width="84" height="63" hidden>
+      <div class="hero-loc-text">
+        <div id="country" class="country">—</div>
+        <div id="cityline" class="cityline">Detecting location…</div>
+      </div>
+      <span id="iptype" class="chip chip-neutral">—</span>
+    </div>
+    <button id="ip" class="ip" type="button" title="Tap to copy">…</button>
+    <div class="ip-hint">Tap the address to copy it · tap any detail below to copy it too</div>
+  </section>
+
+  <div class="grid">
+
+    <!-- IP & connection -->
+    <section class="card" aria-label="IP and connection details">
+      <h2>IP &amp; connection</h2>
+      <dl class="rows">
+        <div class="row"><dt>Hostname</dt><dd id="d-hostname" class="val">—</dd></div>
+        <div class="row"><dt>ISP</dt><dd id="d-isp" class="val">—</dd></div>
+        <div class="row"><dt>Organisation</dt><dd id="d-org" class="val">—</dd></div>
+        <div class="row"><dt>ASN</dt><dd id="d-asn" class="val">—</dd></div>
+        <div class="row"><dt>Domain</dt><dd id="d-domain" class="val">—</dd></div>
+        <div class="row"><dt>Continent</dt><dd id="d-continent" class="val">—</dd></div>
+      </dl>
+    </section>
+
+    <!-- Location -->
+    <section class="card" aria-label="Location details">
+      <h2>Location</h2>
+      <dl class="rows">
+        <div class="row"><dt>Capital</dt><dd id="d-capital" class="val">—</dd></div>
+        <div class="row"><dt>Postal code</dt><dd id="d-postal" class="val">—</dd></div>
+        <div class="row"><dt>Calling code</dt><dd id="d-calling" class="val">—</dd></div>
+        <div class="row"><dt>Currency</dt><dd id="d-currency" class="val">—</dd></div>
+        <div class="row"><dt>Coordinates</dt><dd id="d-coords" class="val">—</dd></div>
+      </dl>
+      <div id="map" class="map" hidden>
+        <div id="map-tiles" class="map-tiles"></div>
+        <div class="map-pin" aria-hidden="true"></div>
+        <div class="map-attr">© OpenStreetMap contributors</div>
+      </div>
+      <a id="maplink" class="maplink" href="#" target="_blank" rel="noopener" hidden>Open in OpenStreetMap ↗</a>
+    </section>
+
+    <!-- Time & timezone -->
+    <section class="card" aria-label="Time and timezone">
+      <h2>Time &amp; timezone</h2>
+      <dl class="rows">
+        <div class="row"><dt>IP timezone</dt><dd id="tz-ip" class="val">—</dd></div>
+        <div class="row"><dt>Device timezone</dt><dd id="tz-device" class="val">—</dd></div>
+        <div class="row"><dt>Local time there</dt><dd id="clock-ip" class="val">—</dd></div>
+        <div class="row"><dt>Your local time</dt><dd id="clock-device" class="val">—</dd></div>
+      </dl>
+      <p id="tz-verdict" class="verdict">Checking…</p>
+    </section>
+
+    <!-- Privacy checks -->
+    <section class="card" aria-label="Privacy checks">
+      <h2>Privacy checks</h2>
+      <ul class="checks">
+        <li class="check">
+          <div class="check-text"><span class="check-name">Timezone match</span><span id="chk-tz-detail" class="check-detail">Checking…</span></div>
+          <span id="chk-tz" class="pill pill-wait">…</span>
+        </li>
+        <li class="check">
+          <div class="check-text"><span class="check-name">WebRTC leak</span><span id="chk-webrtc-detail" class="check-detail">Checking…</span></div>
+          <span id="chk-webrtc" class="pill pill-wait">…</span>
+        </li>
+        <li class="check">
+          <div class="check-text"><span class="check-name">Language vs IP country</span><span id="chk-lang-detail" class="check-detail">Checking…</span></div>
+          <span id="chk-lang" class="pill pill-wait">…</span>
+        </li>
+        <li class="check">
+          <div class="check-text"><span class="check-name">DNS server</span><span class="check-detail">Not checkable from a web page — a page cannot see which DNS server your device uses.</span></div>
+          <span class="pill pill-na">N/A</span>
+        </li>
+      </ul>
+    </section>
+
+    <!-- System & browser -->
+    <section class="card card-wide" aria-label="System and browser details">
+      <h2>System &amp; browser</h2>
+      <dl class="rows rows-2col">
+        <div class="row"><dt>Browser</dt><dd id="ua-browser" class="val">—</dd></div>
+        <div class="row"><dt>System</dt><dd id="ua-os" class="val">—</dd></div>
+        <div class="row"><dt>Device</dt><dd id="ua-device" class="val">—</dd></div>
+        <div class="row"><dt>Language(s)</dt><dd id="sys-lang" class="val">—</dd></div>
+        <div class="row"><dt>Screen</dt><dd id="sys-screen" class="val">—</dd></div>
+        <div class="row"><dt>Viewport</dt><dd id="sys-viewport" class="val">—</dd></div>
+        <div class="row"><dt>Colour depth</dt><dd id="sys-colour" class="val">—</dd></div>
+        <div class="row"><dt>Platform</dt><dd id="sys-platform" class="val">—</dd></div>
+        <div class="row"><dt>CPU cores</dt><dd id="sys-cpu" class="val">—</dd></div>
+        <div class="row"><dt>Device memory</dt><dd id="sys-mem" class="val">—</dd></div>
+        <div class="row"><dt>Touch support</dt><dd id="sys-touch" class="val">—</dd></div>
+        <div class="row"><dt>Cookies enabled</dt><dd id="sys-cookies" class="val">—</dd></div>
+        <div class="row"><dt>Do Not Track</dt><dd id="sys-dnt" class="val">—</dd></div>
+      </dl>
+      <p id="ua-full" class="ua-full">—</p>
+    </section>
+
+  </div>
+
+  <footer class="footer">
+    <span>No ads. No trackers. Everything is checked in your browser and nothing is stored.</span>
+  </footer>
+
+</div>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+</body>
+</html>
