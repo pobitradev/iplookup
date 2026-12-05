@@ -313,6 +313,7 @@ function renderGenerated() {
   list.replaceChildren();
   const frag = document.createDocumentFragment();
   let shown = 0;
+  genState.shown = [];
   for (const section of genState.sections) {
     const head = document.createElement('div');
     head.className = 'result-section';
@@ -324,6 +325,7 @@ function renderGenerated() {
       row.className = 'result-row';
       row.textContent = email;
       frag.appendChild(row);
+      genState.shown.push(email);
       shown++;
     }
     if (shown >= RENDER_CAP) break;
@@ -332,7 +334,8 @@ function renderGenerated() {
   $('gen-results').hidden = false;
   $('gen-summary').textContent = 'Generated ' + genState.emails.length.toLocaleString('en-US') + ' addresses';
   $('gen-more').textContent = genState.emails.length > RENDER_CAP
-    ? 'Showing the first ' + RENDER_CAP + ' \u2014 Copy All and Download include all ' +
+    ? 'Showing the first ' + RENDER_CAP + ' \u2014 Copy shown copies these ' + RENDER_CAP +
+      '; Copy all and Download include all ' +
       genState.emails.length.toLocaleString('en-US') + '.'
     : '';
 }
@@ -350,6 +353,11 @@ $('gen-btn').addEventListener('click', () => {
   if (capped) {
     toast('Generated the first ' + BYNAME_MAX.toLocaleString('en-US') + ' of ' + total.toLocaleString('en-US') + ' candidates');
   }
+});
+
+$('gen-copy-shown').addEventListener('click', () => {
+  if (!genState.shown || !genState.shown.length) { toast('Generate some addresses first'); return; }
+  copyText(genState.shown.join('\n'), 'Copied ' + genState.shown.length.toLocaleString('en-US') + ' shown addresses');
 });
 
 $('gen-copy').addEventListener('click', () => {
