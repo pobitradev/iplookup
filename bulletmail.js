@@ -1,6 +1,6 @@
 'use strict';
-/* BulletMail — the generator is a faithful port of the BulletMail desktop
-   engine (engine.py, the byname_* functions); the checker is limited to
+/* BulletMail — the generator is a faithful port of the BulletTool desktop
+   engine (engine.py, the v6.0 byname_* system, synced in v1.1); the checker is limited to
    what a web page can honestly test. External calls: DNS-over-HTTPS
    (Cloudflare, Google fallback) and a Gravatar avatar probe. A web page
    cannot run the desktop app's SMTP mailbox probe — nothing here claims
@@ -43,14 +43,30 @@ async function copyText(text, okMsg) {
 }
 
 /* ==================================================================
-   Email Generator — ported from BulletMail engine.py (byname_*)
+   Email Generator — faithful port of the BulletTool desktop
+   engine (engine.py, the v6.0 byname_* system, synced in
+   BulletTool v1.1): name-part variants (full / initial /
+   minus-1 / minus-2), priority-ordered assemblies, joins of
+   "." or nothing ONLY (Gmail usernames allow letters,
+   numbers and dots — no hyphen, no underscore), the Gmail
+   gate on every candidate (6–30 chars, at most two dots, no
+   leading / trailing / doubled dots), number suffixes
+   interleaved after each core local, and results grouped
+   into the two format sections — "firstname.lastname"
+   (dotted) first, then "firstnamelastname" (bare).
    ================================================================== */
 const BYNAME_NUMBER_SUFFIXES = [
   '1', '2', '3', '5', '7', '9', '11', '12', '21', '22',
   '99', '100', '123', '007',
 ];
 const BYNAME_MAX = 5000;
-const BYNAME_SEPARATORS = ['.', '_', '-'];
+const BYNAME_MIN_LOCAL = 6;
+const BYNAME_MAX_LOCAL = 30;
+const BYNAME_SECTION_ORDER = ['dot', 'none'];
+const BYNAME_SECTION_TITLES = {
+  dot: 'firstname.lastname',
+  none: 'firstnamelastname',
+};
 /* kind -> [full, minus-1, minus-2, initial] format-label tokens */
 const KIND_TOKENS = {
   first: ['first', 'first-1', 'first-2', 'f'],
@@ -69,7 +85,7 @@ function sanitizePart(name) {
   return (name || '').toLowerCase().replace(/[^a-z0-9]/g, '');
 }
 
-/* engine.parse_name_parts: split ONE typed name into (first, middle, last) */
+/* engine.parse_name_parts: split ONE typed name into [first, middle, last] */
 function parseNameParts(fullName) {
   const words = (fullName || '').split(/\s+/).filter((w) => sanitizePart(w));
   if (!words.length) return ['', '', ''];
@@ -106,29 +122,25 @@ function partVariantPairs(part, kind) {
   return pairs.filter(([text]) => !seen.has(text) && seen.add(text));
 }
 
-/* engine._byname_join_patterns: joins for an assembly with `gaps` gaps,
-   at most ONE separator (the v4.10 pattern set, exact order) */
+/* engine._byname_join_patterns (v6.0): joins for an assembly with
+   `gaps` gaps, at most ONE separator — the dot in each gap position
+   in turn, then the bare join. "." and "" are the only joins left. */
 function joinPatterns(gaps) {
   if (gaps <= 0) return [[]];
-  const patterns = [['.', ...Array(gaps - 1).fill('')]];
-  if (gaps > 1) patterns.push(['', '.', ...Array(gaps - 2).fill('')]);
-  patterns.push(Array(gaps).fill(''));
-  for (const sep of ['_', '-']) {
-    patterns.push([sep, ...Array(gaps - 1).fill('')]);
-    if (gaps > 1) patterns.push(['', sep, ...Array(gaps - 2).fill('')]);
+  const patterns = [];
+  for (let gap = 0; gap < gaps; gap++) {
+    const pattern = Array(gaps).fill('');
+    pattern[gap] = '.';
+    patterns.push(pattern);
   }
+  patterns.push(Array(gaps).fill(''));
   return patterns;
 }
 
-/* engine._byname_two_sep_patterns: 3-part assemblies only, each gap
-   independently takes ".", "_" or "-" — 9 patterns, dotted pair first */
+/* engine._byname_two_sep_patterns (v6.0): 3-part assemblies only —
+   the single two-dot join is all that remains. */
 function twoSepPatterns(gaps) {
-  if (gaps !== 2) return [];
-  const out = [];
-  for (const a of BYNAME_SEPARATORS) {
-    for (const b of BYNAME_SEPARATORS) out.push([a, b]);
-  }
-  return out;
+  return gaps === 2 ? [['.', '.']] : [];
 }
 
 /* itertools.product equivalent (rightmost pool varies fastest) */
@@ -144,15 +156,21 @@ function product(pools) {
   return out;
 }
 
-function joinCombo(combo, joins) {
-  let local = combo[0][0];
-  for (let i = 1; i < combo.length; i++) local += joins[i - 1] + combo[i][0];
-  return local;
+/* engine._byname_gmail_ok: the gate every candidate passes —
+   6–30 chars, letters/digits/dots only, a dot never first, last
+   or doubled, at most two dots. */
+const GMAIL_LOCAL_RE = /^[a-z0-9]+(\.[a-z0-9]+)*$/;
+function gmailOk(local) {
+  return local.length >= BYNAME_MIN_LOCAL
+    && local.length <= BYNAME_MAX_LOCAL
+    && (local.match(/\./g) || []).length <= 2
+    && GMAIL_LOCAL_RE.test(local);
 }
 
-/* engine.byname_local_parts: priority-ordered, deduped local parts —
-   the complete v4.10 list first, then the v4.11 two-separator block */
-function bynameLocalParts(first, middle, last) {
+/* engine._byname_local_entries: priority-ordered, deduped
+   {local, label, section} entries — the no/one-dot list first,
+   then the two-dot block for the 3-part assembly. */
+function bynameLocalEntries(first, middle, last) {
   const f = partVariantPairs(first, 'first');
   const m = partVariantPairs(middle, 'middle');
   const l = partVariantPairs(last, 'last');
@@ -165,64 +183,84 @@ function bynameLocalParts(first, middle, last) {
   if (l.length) assemblies.push([l]);
   const out = [];
   const seen = new Set();
-  for (const assembly of assemblies) {
-    const patterns = joinPatterns(assembly.length - 1);
+  function emit(assembly, patterns) {
     for (const combo of product(assembly)) {
       for (const joins of patterns) {
-        const local = joinCombo(combo, joins);
-        if (!seen.has(local)) { seen.add(local); out.push(local); }
+        let local = combo[0][0];
+        let label = combo[0][1];
+        for (let i = 1; i < combo.length; i++) {
+          local += joins[i - 1] + combo[i][0];
+          label += joins[i - 1] + combo[i][1];
+        }
+        if (!seen.has(local)) {
+          seen.add(local);
+          out.push({ local, label, section: joins.includes('.') ? 'dot' : 'none' });
+        }
       }
     }
+  }
+  for (const assembly of assemblies) {
+    emit(assembly, joinPatterns(assembly.length - 1));
   }
   for (const assembly of assemblies) {
     if (assembly.length !== 3) continue;
-    for (const combo of product(assembly)) {
-      for (const joins of twoSepPatterns(2)) {
-        const local = joinCombo(combo, joins);
-        if (!seen.has(local)) { seen.add(local); out.push(local); }
-      }
+    emit(assembly, twoSepPatterns(2));
+  }
+  return out;
+}
+
+/* engine._byname_all_locals: each core local followed IMMEDIATELY
+   by its own number-suffix variants (suffix interleave), every
+   entry through the Gmail gate, deduped. */
+function bynameAllLocals(first, middle, last) {
+  const entries = bynameLocalEntries(first, middle, last);
+  const out = [];
+  const seen = new Set();
+  for (const entry of entries) {
+    const variants = [entry];
+    for (const suffix of BYNAME_NUMBER_SUFFIXES) {
+      variants.push({ local: entry.local + suffix, label: entry.label + '+' + suffix, section: entry.section });
+    }
+    for (const variant of variants) {
+      if (seen.has(variant.local)) continue;
+      seen.add(variant.local);
+      if (!gmailOk(variant.local)) continue;
+      out.push(variant);
     }
   }
   return out;
 }
 
-/* engine._byname_all_locals: core patterns first, then each
-   number-suffix block in suffix order; deduped; the hard rule —
-   a local part with 3+ separator characters is dropped here */
-function bynameAllLocals(first, middle, last) {
-  const plain = bynameLocalParts(first, middle, last);
-  const all = [...plain];
-  for (const suffix of BYNAME_NUMBER_SUFFIXES) {
-    for (const local of plain) all.push(local + suffix);
-  }
-  const out = [];
-  const seen = new Set();
-  for (const local of all) {
-    if (seen.has(local)) continue;
-    seen.add(local);
-    if ((local.match(/[._-]/g) || []).length > 2) continue;
-    out.push(local);
-  }
-  return out;
-}
-
-/* engine.byname_candidates (records part): locals outer, domains
-   inner, capped at BYNAME_MAX; total counts everything */
+/* engine.byname_sections: records grouped by format section —
+   sections in BYNAME_SECTION_ORDER (dotted first), empty ones
+   omitted; total counts everything before the BYNAME_MAX cap. */
 function bynameGenerate(first, middle, last, domains) {
   const locals = bynameAllLocals(first, middle, last);
   const total = locals.length * domains.length;
-  const emails = [];
-  outer: for (const local of locals) {
-    for (const domain of domains) {
-      if (emails.length >= BYNAME_MAX) break outer;
-      emails.push(local + '@' + domain);
+  const sections = [];
+  let made = 0;
+  for (const key of BYNAME_SECTION_ORDER) {
+    const emails = [];
+    for (const entry of locals) {
+      if (entry.section !== key) continue;
+      for (const domain of domains) {
+        if (made >= BYNAME_MAX) break;
+        emails.push(entry.local + '@' + domain);
+        made++;
+      }
+      if (made >= BYNAME_MAX) break;
     }
+    if (emails.length) {
+      sections.push({ key, title: BYNAME_SECTION_TITLES[key], emails });
+    }
+    if (made >= BYNAME_MAX) break;
   }
-  return { emails, total, capped: total > BYNAME_MAX };
+  const emails = sections.flatMap((s) => s.emails);
+  return { sections, emails, total, capped: total > BYNAME_MAX };
 }
 
 /* ---------- generator UI ---------- */
-const genState = { emails: [] };
+const genState = { emails: [], sections: [] };
 const RENDER_CAP = 500;
 const DOMAIN_RE = /^[a-z0-9.\-]+\.[a-z]{2,}$/;
 
@@ -263,7 +301,7 @@ function updateCount() {
   const total = bynameAllLocals(first, middle, last).length * domains.length;
   if (total > BYNAME_MAX) {
     label.textContent = total.toLocaleString('en-US') + ' candidates \u2014 capped at ' +
-      BYNAME_MAX.toLocaleString('en-US') + ' per generation; number variants are trimmed first, core patterns always fit.';
+      BYNAME_MAX.toLocaleString('en-US') + ' per generation; every format section keeps its share.';
   } else {
     label.textContent = total.toLocaleString('en-US') + ' candidates from this name across ' +
       domains.length + ' domain(s) \u2014 press Generate.';
@@ -274,11 +312,21 @@ function renderGenerated() {
   const list = $('gen-list');
   list.replaceChildren();
   const frag = document.createDocumentFragment();
-  for (const email of genState.emails.slice(0, RENDER_CAP)) {
-    const row = document.createElement('div');
-    row.className = 'result-row';
-    row.textContent = email;
-    frag.appendChild(row);
+  let shown = 0;
+  for (const section of genState.sections) {
+    const head = document.createElement('div');
+    head.className = 'result-section';
+    head.textContent = section.title + ' \u2014 ' + section.emails.length.toLocaleString('en-US') + ' addresses';
+    frag.appendChild(head);
+    for (const email of section.emails) {
+      if (shown >= RENDER_CAP) break;
+      const row = document.createElement('div');
+      row.className = 'result-row';
+      row.textContent = email;
+      frag.appendChild(row);
+      shown++;
+    }
+    if (shown >= RENDER_CAP) break;
   }
   list.appendChild(frag);
   $('gen-results').hidden = false;
@@ -295,7 +343,8 @@ $('gen-btn').addEventListener('click', () => {
   if (customDomainInvalid()) { toast('Custom domain doesn\u2019t look like a domain (e.g. company.com)'); return; }
   const domains = selectedDomains();
   if (!domains.length) { toast('Select at least one provider or add a custom domain'); return; }
-  const { emails, total, capped } = bynameGenerate(first, middle, last, domains);
+  const { sections, emails, total, capped } = bynameGenerate(first, middle, last, domains);
+  genState.sections = sections;
   genState.emails = emails;
   renderGenerated();
   if (capped) {
